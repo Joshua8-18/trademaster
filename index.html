@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TradeMaster — MVP Web App</title>
+  <style>
+    :root {
+      --bg: #070d1a;
+      --card: #0e172a;
+      --line: #253a66;
+      --text: #e9f1ff;
+      --muted: #9cb1d8;
+      --accent: #4a8dff;
+      --ok: #1dd1a1;
+      --bad: #ff6b6b;
+      --warn: #feca57;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: var(--text);
+      background: radial-gradient(circle at 20% -10%, #183063 0%, var(--bg) 40%);
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    .container { max-width: 1180px; margin: 22px auto; padding: 0 14px; }
+    .hero { display:flex; justify-content:space-between; align-items:end; gap:10px; margin-bottom:14px; }
+    h1 { margin:0; font-size: 28px; }
+    .small { font-size:12px; color: var(--muted); }
+    .grid { display:grid; grid-template-columns: 1.5fr 1fr; gap:14px; }
+    .card {
+      background: linear-gradient(180deg, #0f1b31 0%, #0c1528 100%);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 14px;
+      box-shadow: 0 12px 30px rgba(0,0,0,.24);
+    }
+    .row { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; }
+    .toolbar { display:flex; flex-wrap:wrap; gap:8px; }
+    select, input, button {
+      background: #0b1428;
+      color: var(--text);
+      border: 1px solid #2a3f6c;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 13px;
+    }
+    button { cursor: pointer; font-weight: 600; }
+    button.primary { background: var(--accent); border-color: #679fff; }
+    button.warn { background: #6b5302; border-color: #9d7908; color: #ffedb3; }
+    button:disabled { opacity:.6; cursor:not-allowed; }
+    table { width:100%; border-collapse: collapse; }
+    th, td { text-align:left; padding:8px 6px; border-bottom:1px solid #1f3157; font-size:13px; }
+    th { color:#bad0f7; }
+    .tag { padding:2px 8px; border-radius:999px; font-size:11px; background:#1a2d55; color:#b9d1ff; }
+    .kpis { display:grid; grid-template-columns: repeat(4,1fr); gap:10px; margin-top:10px; }
+    .kpi { background:#091228; border:1px solid #20355e; border-radius:10px; padding:10px; }
+    .kpi .v { font-size:20px; font-weight:700; margin-top:4px; }
+    .ok { color: var(--ok); }
+    .bad { color: var(--bad); }
+    .log { height: 180px; overflow:auto; background:#091228; border:1px solid #20355e; border-radius:10px; padding:8px; }
+    .log p { margin:0 0 7px; font-size:12px; color:#d5e3ff; }
+    .split { display:grid; grid-template-columns: 1fr 1fr; gap:10px; }
+    @media (max-width: 980px) {
+      .grid { grid-template-columns: 1fr; }
+      .kpis { grid-template-columns: repeat(2,1fr); }
+      .split { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="hero">
+      <div>
+        <h1>TradeMaster — Strategy + Paper Trading Dashboard</h1>
+        <div class="small">India + Global strategies, transparent scores, and simulation-only execution.</div>
+      </div>
+      <div class="small">Educational simulation only. Not investment advice.</div>
+    </div>
+
+    <div class="grid">
+      <section class="card">
+        <div class="row">
+          <h3 style="margin:0">Strategy Discovery</h3>
+          <div class="toolbar">
+            <select id="marketFilter">
+              <option value="all">All Markets</option>
+              <option value="India">India</option>
+              <option value="Global">Global</option>
+            </select>
+            <select id="styleFilter">
+              <option value="all">All Styles</option>
+              <option value="Intraday">Intraday</option>
+              <option value="Swing">Swing</option>
+              <option value="Positional">Positional</option>
+            </select>
+          </div>
+        </div>
+
+        <table>
+          <thead>
+            <tr><th>Strategy</th><th>Market</th><th>Style</th><th>Win%</th><th>PF</th><th>DD%</th><th>Score</th></tr>
+          </thead>
+          <tbody id="strategyTable"></tbody>
+        </table>
+
+        <div class="kpis">
+          <div class="kpi"><div class="small">Paper Balance</div><div id="balance" class="v">₹1,000,000</div></div>
+          <div class="kpi"><div class="small">Open Positions</div><div id="openPositions" class="v">0</div></div>
+          <div class="kpi"><div class="small">Today P&L</div><div id="todayPnl" class="v">₹0</div></div>
+          <div class="kpi"><div class="small">Win Rate (Today)</div><div id="dayWinRate" class="v">0%</div></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="row"><h3 style="margin:0">Execution Controls</h3></div>
+
+        <div class="split">
+          <div>
+            <div class="small">Capital per trade (%)</div>
+            <input id="riskInput" type="number" min="1" max="20" value="5" />
+          </div>
+          <div>
+            <div class="small">Max trades per run</div>
+            <input id="batchInput" type="number" min="1" max="5" value="2" />
+          </div>
+        </div>
+
+        <div class="toolbar" style="margin:10px 0;">
+          <button id="runBtn" class="primary">Run Best Strategy</button>
+          <button id="batchBtn" class="warn">Run Batch Simulation</button>
+          <button id="resetBtn">Reset Day</button>
+        </div>
+
+        <div class="small" style="margin-bottom:6px;">Lifecycle: Signal → Order Placed → Filled → Closed</div>
+        <div id="log" class="log"></div>
+      </section>
+    </div>
+
+    <section class="card" style="margin-top:14px;">
+      <div class="row"><h3 style="margin:0">Trade Journal</h3><div class="small" id="journalCount">0 trades</div></div>
+      <table>
+        <thead>
+          <tr><th>Time</th><th>Strategy</th><th>Market</th><th>Entry</th><th>Exit</th><th>Qty</th><th>P&L</th><th>Status</th></tr>
+        </thead>
+        <tbody id="journalTable"></tbody>
+      </table>
+    </section>
+  </div>
+
+  <script>
+    const strategies = [
+      { name: 'NIFTY Breakout v2', market: 'India', style: 'Intraday', winRate: 62, pf: 1.9, dd: 8.4 },
+      { name: 'BankNIFTY Reversal', market: 'India', style: 'Intraday', winRate: 58, pf: 1.7, dd: 10.2 },
+      { name: 'Sensex Swing Alpha', market: 'India', style: 'Swing', winRate: 61, pf: 1.8, dd: 9.7 },
+      { name: 'US Tech Momentum', market: 'Global', style: 'Swing', winRate: 64, pf: 2.1, dd: 11.5 },
+      { name: 'Gold Mean Revert', market: 'Global', style: 'Positional', winRate: 55, pf: 1.6, dd: 7.9 },
+      { name: 'NASDAQ Trend Rider', market: 'Global', style: 'Intraday', winRate: 60, pf: 1.95, dd: 10.8 }
+    ];
+
+    let state = {
+      balance: 1000000,
+      pnl: 0,
+      open: 0,
+      wins: 0,
+      losses: 0,
+      trades: []
+    };
+
+    const q = (id) => document.getElementById(id);
+
+    const score = (s) => Number((s.winRate * 0.45 + s.pf * 20 - s.dd * 0.5).toFixed(2));
+
+    function formatINR(value) {
+      return `₹${Math.round(value).toLocaleString('en-IN')}`;
+    }
+
+    function log(message) {
+      const p = document.createElement('p');
+      p.textContent = `${new Date().toLocaleTimeString()} — ${message}`;
+      q('log').prepend(p);
+    }
+
+    function getFilteredRanked() {
+      const market = q('marketFilter').value;
+      const style = q('styleFilter').value;
+      return strategies
+        .filter((s) => market === 'all' || s.market === market)
+        .filter((s) => style === 'all' || s.style === style)
+        .sort((a, b) => score(b) - score(a));
+    }
+
+    function renderStrategies() {
+      const ranked = getFilteredRanked();
+      const table = q('strategyTable');
+      table.innerHTML = '';
+      ranked.forEach((s, i) => {
+        const row = document.createElement('tr');
+        row.innerHTML = `<td>${i === 0 ? '🔥 ' : ''}${s.name}</td><td><span class="tag">${s.market}</span></td><td>${s.style}</td><td>${s.winRate}</td><td>${s.pf}</td><td>${s.dd}</td><td>${score(s)}</td>`;
+        table.appendChild(row);
+      });
+      if (!ranked.length) {
+        const row = document.createElement('tr');
+        row.innerHTML = '<td colspan="7" class="small">No strategies match selected filters.</td>';
+        table.appendChild(row);
+      }
+    }
+
+    function renderKpis() {
+      q('balance').textContent = formatINR(state.balance);
+      q('openPositions').textContent = String(state.open);
+      q('todayPnl').textContent = formatINR(state.pnl);
+      q('todayPnl').className = `v ${state.pnl >= 0 ? 'ok' : 'bad'}`;
+      const total = state.wins + state.losses;
+      const wr = total ? ((state.wins / total) * 100).toFixed(0) : 0;
+      q('dayWinRate').textContent = `${wr}%`;
+      q('dayWinRate').className = `v ${wr >= 50 ? 'ok' : 'bad'}`;
+    }
+
+    function renderJournal() {
+      const table = q('journalTable');
+      table.innerHTML = '';
+      state.trades.slice().reverse().forEach((trade) => {
+        const row = document.createElement('tr');
+        row.innerHTML = `<td>${trade.time}</td><td>${trade.strategy}</td><td>${trade.market}</td><td>${trade.entry}</td><td>${trade.exit}</td><td>${trade.qty}</td><td class="${trade.pnl >= 0 ? 'ok' : 'bad'}">${trade.pnl >= 0 ? '+' : ''}${formatINR(trade.pnl)}</td><td>${trade.status}</td>`;
+        table.appendChild(row);
+      });
+      q('journalCount').textContent = `${state.trades.length} trades`;
+    }
+
+    async function wait(ms) {
+      return new Promise((resolve) => setTimeout(resolve, ms));
+    }
+
+    async function runSingleTrade() {
+      const ranked = getFilteredRanked();
+      if (!ranked.length) {
+        log('No strategy available for selected filters.');
+        return;
+      }
+      const best = ranked[0];
+      const riskPct = Math.min(20, Math.max(1, Number(q('riskInput').value || 5)));
+      const capital = state.balance * riskPct / 100;
+      const entry = Number((100 + Math.random() * 900).toFixed(2));
+      const qty = Math.max(1, Math.floor(capital / entry));
+
+      log(`Signal generated: ${best.name} (${best.market}/${best.style})`);
+      await wait(450);
+      log(`Order placed: BUY ${qty} @ ${entry}`);
+      state.open = 1;
+      renderKpis();
+      await wait(500);
+      log('Order filled');
+      await wait(850);
+
+      const movePct = (Math.random() * 0.06) - 0.02;
+      const exit = Number((entry * (1 + movePct)).toFixed(2));
+      const tradePnl = Number(((exit - entry) * qty).toFixed(2));
+      state.pnl += tradePnl;
+      state.balance += tradePnl;
+      state.open = 0;
+      if (tradePnl >= 0) state.wins += 1; else state.losses += 1;
+
+      state.trades.push({
+        time: new Date().toLocaleTimeString(),
+        strategy: best.name,
+        market: best.market,
+        entry,
+        exit,
+        qty,
+        pnl: tradePnl,
+        status: tradePnl >= 0 ? 'TP / Profit' : 'SL / Loss'
+      });
+
+      log(`Position closed @ ${exit}. P&L ${tradePnl >= 0 ? '+' : ''}${formatINR(tradePnl)}`);
+      renderKpis();
+      renderJournal();
+    }
+
+    async function runBatch() {
+      const times = Math.min(5, Math.max(1, Number(q('batchInput').value || 2)));
+      q('runBtn').disabled = true;
+      q('batchBtn').disabled = true;
+      for (let i = 1; i <= times; i += 1) {
+        log(`Batch trade ${i}/${times}`);
+        await runSingleTrade();
+      }
+      q('runBtn').disabled = false;
+      q('batchBtn').disabled = false;
+    }
+
+    function resetDay() {
+      state = { balance: 1000000, pnl: 0, open: 0, wins: 0, losses: 0, trades: [] };
+      q('log').innerHTML = '';
+      log('Day reset completed. Ready for new simulation runs.');
+      renderKpis();
+      renderJournal();
+    }
+
+    q('marketFilter').addEventListener('change', renderStrategies);
+    q('styleFilter').addEventListener('change', renderStrategies);
+    q('runBtn').addEventListener('click', async () => {
+      q('runBtn').disabled = true;
+      q('batchBtn').disabled = true;
+      await runSingleTrade();
+      q('runBtn').disabled = false;
+      q('batchBtn').disabled = false;
+    });
+    q('batchBtn').addEventListener('click', runBatch);
+    q('resetBtn').addEventListener('click', resetDay);
+
+    renderStrategies();
+    renderKpis();
+    renderJournal();
+    log('System ready. Filter strategies and run simulation.');
+  </script>
+</body>
+</html>
